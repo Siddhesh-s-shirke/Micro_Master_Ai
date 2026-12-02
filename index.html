@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101828"><meta name="description" content="Responsive browser-based PDF page imposition and duplex printing tool.">
+<title>PDF Micro Printer V4 — Responsive Duplex Imposition</title>
+<script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="header-inner">
+<h1>PDF Micro Printer V4</h1>
+<p>Works on phones, tablets and computers. Arrange PDF pages, preview both sides, download and print.</p>
+</div></header>
+<main class="wrap">
+<section class="card">
+<h2>1. Upload PDF</h2>
+<div class="upload">
+<input id="file" type="file" multiple accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,.gif,.bmp,.svg,.txt,.html,.htm,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/*,text/plain,text/html">
+<p class="muted">Select one or multiple files. Files are combined in the order selected and processed locally in your browser.</p>
+<div class="info" style="text-align:left;margin-top:12px">
+<strong>Supported inputs</strong><br>
+PDF (single or multiple), DOCX, JPG/JPEG, PNG, WebP, GIF, BMP, SVG, TXT and HTML.<br>
+<span class="small">DOCX, text and HTML are converted to printable pages. Images become individual PDF pages. Password-protected PDFs, legacy DOC files, TIFF and HEIC/HEIF are not currently supported.</span>
+</div>
+<div id="fileInfo" class="muted">No files selected</div>
+</div>
+<div id="status" class="status" role="status" aria-live="polite"></div>
+</section>
+
+<section class="card">
+<h2>2. Page layout and paper</h2>
+<div class="grid">
+<label class="field"><span>Pages per side</span>
+<select id="layout">
+<option value="2">2 pages (1 × 2)</option>
+<option value="4">4 pages (2 × 2)</option>
+<option value="6">6 pages (2 × 3)</option>
+<option value="9" selected>9 pages (3 × 3)</option>
+<option value="16">16 pages (4 × 4)</option>
+<option value="25">25 pages (5 × 5)</option>
+<option value="custom">Custom grid</option>
+</select></label>
+<label class="field"><span>Paper size</span>
+<select id="paper"><option value="A4">A4</option><option value="A3">A3</option><option value="A5">A5</option><option value="Letter">US Letter</option><option value="Legal">US Legal</option></select></label>
+<label class="field"><span>Orientation</span>
+<select id="orientation"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
+<label class="field"><span>Page fitting</span>
+<select id="fit"><option value="contain">Fit entire page (recommended)</option><option value="stretch">Stretch to fill cell</option></select></label>
+</div>
+<div id="customGrid" class="grid hidden" style="margin-top:14px">
+<label class="field"><span>Rows</span><input id="rows" type="number" min="1" max="10" value="3"></label>
+<label class="field"><span>Columns</span><input id="cols" type="number" min="1" max="10" value="3"></label>
+</div>
+<div class="grid" style="margin-top:14px">
+<label class="field"><span>Sheet utilization</span>
+<select id="utilization"><option value="standard">Standard spacing</option><option value="max">Maximum sheet usage (zero margins and gaps)</option><option value="custom">Custom margins and gaps</option></select></label>
+<label class="field"><span>Grid optimization</span>
+<select id="gridOptimize"><option value="fixed">Use selected grid orientation</option><option value="auto">Auto-optimize grid for page shape</option></select></label>
+<label class="field"><span>Outer margin (mm)</span><input id="margin" type="number" min="0" max="30" value="8" step="1"></label>
+<label class="field"><span>Gap between pages (mm)</span><input id="gap" type="number" min="0" max="20" value="2" step="0.5"></label>
+</div>
+<div class="grid" style="margin-top:14px">
+<div class="field"><span>Page borders</span><label class="inline-check"><input id="showBorder" type="checkbox" checked> Draw border around each page cell</label></div>
+<label class="field"><span>Border thickness (pt)</span><input id="borderWidth" type="number" min="0.1" max="5" step="0.1" value="0.5"></label>
+</div>
+<div class="info" style="margin-top:14px">Each physical sheet uses <strong>2 × pages-per-side</strong> source pages: one output PDF page for the front, followed by one for the back. The final sheet is left blank where source pages run out.</div>
+</section>
+
+<section class="card">
+<h2>3. Duplex page ordering</h2>
+<div class="pills">
+<label class="pill"><input type="radio" name="duplex" value="auto" checked>Automatic ordering</label>
+<label class="pill"><input type="radio" name="duplex" value="manual">Manual ordering</label>
+</div>
+<p class="muted">Automatic mode follows your notebook pattern: odd-numbered pages on the front; even-numbered pages on the back, reversed within each row.</p>
+<div id="manualFields" class="grid hidden" style="margin-top:14px">
+<label class="field"><span>Front-side order (page numbers within one sheet)</span><textarea id="frontOrder" spellcheck="false"></textarea></label>
+<label class="field"><span>Back-side order (page numbers within one sheet)</span><textarea id="backOrder" spellcheck="false"></textarea></label>
+</div>
+<div class="small" id="orderHint">Page numbers are relative to one physical sheet. For 9-up, the automatic front is 1,3,5,7,9,11,13,15,17 and back is 6,4,2,12,10,8,18,16,14.</div>
+</section>
+
+<section class="card">
+<h2>4. Preview and export</h2>
+<div class="actions">
+<button id="generate" class="primary" disabled>Generate preview PDF</button>
+<button id="openPreview" class="secondary" disabled>Open preview PDF</button>
+<button id="download" class="secondary" disabled>Download arranged PDF</button>
+<button id="print" class="print" disabled>Print arranged PDF</button>
+</div>
+<div id="resultInfo" class="stats"></div>
+<div id="previewArea">
+  <div class="preview-placeholder">Upload a PDF and generate the sheet preview. Each miniature page will be directly editable.</div>
+  <div id="pageEditor" class="page-editor hidden">
+    <div class="editor-toolbar">
+      <div><h3 style="margin:0">Sheet preview & editor</h3><div class="muted">This is the actual print layout. Edit pages directly in this grid.</div></div>
+      <button id="resetEdits" class="secondary" type="button">Reset edits</button>
+    </div>
+    <p class="editor-help">Delete with ×. Drag one page onto another, or tap two pages to swap. Double-click or double-tap a page to inspect it larger.</p>
+    <div id="editorSheets"></div>
+    <div class="actions"><button id="rebuild" class="primary" type="button" disabled>Apply edits and rebuild PDF</button></div>
+  </div>
+</div>
+<div class="preview-head" style="margin-top:12px">
+<div class="preview-nav">
+<button id="prev" class="secondary" disabled>← Previous</button>
+<span id="pageLabel" class="muted">No preview</span>
+<button id="next" class="secondary" disabled>Next →</button>
+</div>
+<div class="small">The same grid is used for previewing and editing the selected sheet side.</div>
+</div>
+</section>
+
+<div id="pageModal" class="page-modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="page-modal-panel">
+    <div class="page-modal-head"><strong id="modalTitle">Original PDF page</strong><button id="closeModal" class="secondary" type="button">Close</button></div>
+    <div id="modalPageView" class="page-modal-view"></div>
+  </div>
+</div>
+
+<section class="card">
+<h2>Printing instructions</h2>
+<ol class="muted">
+<li>Use <strong>Print arranged PDF</strong> to open the generated PDF in a new tab, or download it first.</li>
+<li>In your PDF viewer, choose <strong>Actual size</strong> or <strong>100%</strong>; do not select “Multiple pages per sheet” again.</li>
+<li>On phones and tablets, open the PDF in the device PDF viewer and use its Share / menu → Print option if the browser does not show a print dialog.</li>
+<li>Enable two-sided / duplex printing when supported by your printer.</li>
+<li>Start with a test sheet. Choose the printer's long-edge or short-edge flip setting based on how the paper feeds and the required back-side orientation.</li>
+</ol>
+<div class="warning">Duplex printers differ in how they flip paper. The PDF controls page placement, but the correct long-edge/short-edge setting must be verified with a test print. This tool does not physically rotate the back side for every printer model.</div>
+</section>
+</main>
+<footer>PDF Micro Printer · Browser-based processing · Uses PDF-Lib and PDF.js via CDN</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
