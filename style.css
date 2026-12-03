@@ -76,6 +76,9 @@ button.print{background:#067647;color:white}
 .page-cell .page-number{font-size:11px}
 @media(max-width:599px){.page-modal{padding:6px}.page-modal-panel{padding:10px;max-height:96dvh}.page-cell{min-height:105px;aspect-ratio:1/1.05}}
 .hidden{display:none!important}
+.more-options{border:1px solid var(--line,#d8dee9);border-radius:10px;padding:10px 12px;background:#fafcff}
+.more-options summary{cursor:pointer;font-weight:700;color:#315b9b;min-height:24px}
+.more-options[open] summary{margin-bottom:8px}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:5px 15px 25px}
 /* Responsive layout: phones, tablets, laptops and wide desktop screens */
 html{ -webkit-text-size-adjust:100%; text-size-adjust:100%; }

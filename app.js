@@ -33,9 +33,14 @@ function gridSize() {
 function orders() {
  const {rows,cols}=gridSize(), n=rows*cols;
  const front=[],back=[];
- for(let r=0;r<rows;r++) for(let c=0;c<cols;c++) {
-   front.push(r*2*cols+2*c+1); // 1-based odd page numbers
-   back.push(r*2*cols+2*(cols-c)); // even page numbers, reversed within row
+ if($('sequenceMode') && $('sequenceMode').value==='linear') {
+   for(let i=1;i<=n;i++) front.push(i);
+   for(let i=n+1;i<=n*2;i++) back.push(i);
+ } else {
+   for(let r=0;r<rows;r++) for(let c=0;c<cols;c++) {
+     front.push(r*2*cols+2*c+1); // 1-based odd page numbers
+     back.push(r*2*cols+2*(cols-c)); // even page numbers, reversed within row
+   }
  }
  return {front,back,n,rows,cols};
 }
@@ -45,14 +50,14 @@ function updateLayoutUI() {
  const o=orders();
  $('frontOrder').value=o.front.join(', ');
  $('backOrder').value=o.back.join(', ');
- $('orderHint').textContent=`${o.rows} row(s) × ${o.cols} column(s) = ${o.n} pages per side; ${o.n*2} source pages per physical sheet.`;
+ $('orderHint').textContent=`${o.rows} row(s) × ${o.cols} column(s) = ${o.n} pages per side; ${o.n*2} source pages per physical sheet. Front: ${o.front.join(', ')} · Back: ${o.back.join(', ')}.`;
 }
 function mode() { return document.querySelector('input[name="duplex"]:checked').value; }
 function parseManual(text,expected,parity,label) {
  const values=text.split(/[\s,;]+/).filter(Boolean).map(Number);
  if(values.length!==expected) throw new Error(`${label} needs exactly ${expected} page numbers.`);
  if(values.some(v=>!Number.isInteger(v)||v<1||v>expected*2)) throw new Error(`${label} values must be whole numbers from 1 to ${expected*2}.`);
- if(values.some(v=>v%2!==parity)) throw new Error(`${label} must contain only ${parity===1?'odd':'even'} page numbers.`);
+ if(parity!==null && values.some(v=>v%2!==parity)) throw new Error(`${label} must contain only ${parity===1?'odd':'even'} page numbers.`);
  if(new Set(values).size!==values.length) throw new Error(`${label} contains duplicate page numbers.`);
  return values;
 }
@@ -60,8 +65,8 @@ function getOrders() {
  const o=orders();
  if(mode()==='auto') return o;
  return {...o,
-   front:parseManual($('frontOrder').value,o.n,1,'Front-side order'),
-   back:parseManual($('backOrder').value,o.n,0,'Back-side order')
+   front:parseManual($('frontOrder').value,o.n,$('sequenceMode').value==='linear'?null:1,'Front-side order'),
+   back:parseManual($('backOrder').value,o.n,$('sequenceMode').value==='linear'?null:0,'Back-side order')
  };
 }
 function outputDimensions() {
@@ -426,6 +431,7 @@ $('file').addEventListener('change',async e=>{
  }
 });
 $('layout').addEventListener('change',updateLayoutUI);
+$('sequenceMode').addEventListener('change',updateLayoutUI);
 $('rows').addEventListener('input',updateLayoutUI);
 $('cols').addEventListener('input',updateLayoutUI);
 document.querySelectorAll('input[name="duplex"]').forEach(el=>el.addEventListener('change',()=>{

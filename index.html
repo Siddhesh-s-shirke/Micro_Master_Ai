@@ -8,11 +8,12 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<link rel="stylesheet" href="style.css">
+
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header><div class="header-inner">
-<h1>PDF Micro Printer V4</h1>
+<h1>Micro Master AI V11</h1>
 <p>Works on phones, tablets and computers. Arrange PDF pages, preview both sides, download and print.</p>
 </div></header>
 <main class="wrap">
@@ -48,25 +49,28 @@ PDF (single or multiple), DOCX, JPG/JPEG, PNG, WebP, GIF, BMP, SVG, TXT and HTML
 <select id="paper"><option value="A4">A4</option><option value="A3">A3</option><option value="A5">A5</option><option value="Letter">US Letter</option><option value="Legal">US Legal</option></select></label>
 <label class="field"><span>Orientation</span>
 <select id="orientation"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
-<label class="field"><span>Page fitting</span>
-<select id="fit"><option value="contain">Fit entire page (recommended)</option><option value="stretch">Stretch to fill cell</option></select></label>
 </div>
 <div id="customGrid" class="grid hidden" style="margin-top:14px">
 <label class="field"><span>Rows</span><input id="rows" type="number" min="1" max="10" value="3"></label>
 <label class="field"><span>Columns</span><input id="cols" type="number" min="1" max="10" value="3"></label>
 </div>
+<div class="field" style="margin-top:14px">
+<label class="inline-check"><input id="showBorder" type="checkbox" checked> Draw border around each page cell</label>
+</div>
+<details class="more-options" style="margin-top:12px">
+<summary>More layout options</summary>
 <div class="grid" style="margin-top:14px">
+<label class="field"><span>Page fitting</span>
+<select id="fit"><option value="contain">Fit entire page (recommended)</option><option value="stretch">Stretch to fill cell</option></select></label>
 <label class="field"><span>Sheet utilization</span>
 <select id="utilization"><option value="standard">Standard spacing</option><option value="max">Maximum sheet usage (zero margins and gaps)</option><option value="custom">Custom margins and gaps</option></select></label>
 <label class="field"><span>Grid optimization</span>
 <select id="gridOptimize"><option value="fixed">Use selected grid orientation</option><option value="auto">Auto-optimize grid for page shape</option></select></label>
 <label class="field"><span>Outer margin (mm)</span><input id="margin" type="number" min="0" max="30" value="8" step="1"></label>
 <label class="field"><span>Gap between pages (mm)</span><input id="gap" type="number" min="0" max="20" value="2" step="0.5"></label>
-</div>
-<div class="grid" style="margin-top:14px">
-<div class="field"><span>Page borders</span><label class="inline-check"><input id="showBorder" type="checkbox" checked> Draw border around each page cell</label></div>
 <label class="field"><span>Border thickness (pt)</span><input id="borderWidth" type="number" min="0.1" max="5" step="0.1" value="0.5"></label>
 </div>
+</details>
 <div class="info" style="margin-top:14px">Each physical sheet uses <strong>2 × pages-per-side</strong> source pages: one output PDF page for the front, followed by one for the back. The final sheet is left blank where source pages run out.</div>
 </section>
 
@@ -76,7 +80,9 @@ PDF (single or multiple), DOCX, JPG/JPEG, PNG, WebP, GIF, BMP, SVG, TXT and HTML
 <label class="pill"><input type="radio" name="duplex" value="auto" checked>Automatic ordering</label>
 <label class="pill"><input type="radio" name="duplex" value="manual">Manual ordering</label>
 </div>
-<p class="muted">Automatic mode follows your notebook pattern: odd-numbered pages on the front; even-numbered pages on the back, reversed within each row.</p>
+<label class="field" style="margin-top:14px"><span>Automatic sequence</span>
+<select id="sequenceMode"><option value="notebook">Notebook pattern (odd front / even back)</option><option value="linear">Simple linear sequence (1, 2, 3…)</option></select></label>
+<p class="muted" id="sequenceHelp">Notebook pattern places odd-numbered pages on the front and even-numbered pages on the back, reversed within each row. Linear sequence fills the front from 1 onward, then continues on the back.</p>
 <div id="manualFields" class="grid hidden" style="margin-top:14px">
 <label class="field"><span>Front-side order (page numbers within one sheet)</span><textarea id="frontOrder" spellcheck="false"></textarea></label>
 <label class="field"><span>Back-side order (page numbers within one sheet)</span><textarea id="backOrder" spellcheck="false"></textarea></label>
@@ -134,8 +140,9 @@ PDF (single or multiple), DOCX, JPG/JPEG, PNG, WebP, GIF, BMP, SVG, TXT and HTML
 <div class="warning">Duplex printers differ in how they flip paper. The PDF controls page placement, but the correct long-edge/short-edge setting must be verified with a test print. This tool does not physically rotate the back side for every printer model.</div>
 </section>
 </main>
-<footer>PDF Micro Printer · Browser-based processing · Uses PDF-Lib and PDF.js via CDN</footer>
+<footer>Micro Master AI · Browser-based processing · Uses PDF-Lib and PDF.js via CDN</footer>
 
-<script src="app.js"></script>
+
+  <script src="app.js"></script>
 </body>
 </html>
