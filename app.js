@@ -482,3 +482,40 @@ window.addEventListener('resize',()=>{if(state.previewPdf)renderPreview(state.cu
 updateLayoutUI();
 $('utilization').dispatchEvent(new Event('change'));
 })();
+
+
+/* AdSense integration: configure real IDs before enabling.
+   Replace the values below with your AdSense publisher ID and ad slot IDs.
+   Do not click your own ads or encourage visitors to click them. */
+const MICRO_MASTER_ADSENSE = {
+  publisherId: "ca-pub-REPLACE_WITH_YOUR_PUBLISHER_ID",
+  headerSlot: "REPLACE_WITH_HEADER_SLOT_ID",
+  previewSlot: "REPLACE_WITH_PREVIEW_SLOT_ID"
+};
+
+(function setupMicroMasterAds() {
+  const cfg = MICRO_MASTER_ADSENSE;
+  const validPublisher = /^ca-pub-\d{16}$/.test(cfg.publisherId);
+  const validSlot = value => /^\d{6,}$/.test(value);
+  if (!validPublisher || !validSlot(cfg.headerSlot) || !validSlot(cfg.previewSlot)) return;
+
+  const loader = document.createElement("script");
+  loader.async = true;
+  loader.crossOrigin = "anonymous";
+  loader.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${cfg.publisherId}`;
+  document.head.appendChild(loader);
+
+  document.querySelectorAll("[data-adsense-slot]").forEach(ad => {
+    ad.innerHTML = "";
+    const ins = document.createElement("ins");
+    ins.className = "adsbygoogle";
+    ins.style.display = "block";
+    ins.style.minHeight = "90px";
+    ins.setAttribute("data-ad-client", cfg.publisherId);
+    ins.setAttribute("data-ad-slot", ad.dataset.adsenseSlot);
+    ins.setAttribute("data-ad-format", "auto");
+    ins.setAttribute("data-full-width-responsive", "true");
+    ad.appendChild(ins);
+    (window.adsbygoogle = window.adsbygoogle || []).push({});
+  });
+})();
