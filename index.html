@@ -2,46 +2,114 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101828"><meta name="description" content="Responsive browser-based PDF page imposition and duplex printing tool.">
-<title>PDF Micro Printer V4 — Responsive Duplex Imposition</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101828"><meta name="description" content="Micro Master AI — smart document conversion, page arrangement and duplex printing.">
+<title>Micro Master AI V21 — PDF & Print Studio</title>
 <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
   <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
 </head>
 <body>
-<header><div class="header-inner">
-<h1>Micro Master AI V11</h1>
-<p>Works on phones, tablets and computers. Arrange PDF pages, preview both sides, download and print.</p>
+<header class="site-header"><div class="header-inner">
+  <a class="brand" href="#" aria-label="Micro Master AI home"><span class="brand-mark">M</span><span>Micro Master <b>AI</b><small>SMART PDF & PRINTING</small></span></a>
+  <div class="header-right"><span class="secure-label">◈ Browser-based workspace</span><span class="version-label">V21</span></div>
 </div></header>
 
-<section class="ad-panel ad-panel-header" aria-label="Advertisement">
-  <span class="ad-label">Advertisement</span>
-  <div class="ad-placeholder" data-adsense-slot="REPLACE_WITH_HEADER_SLOT_ID">
-    <strong>Ad space</strong>
-    <span>Responsive advertisement placement</span>
-  </div>
-</section>
+<main class="app-shell">
 
-<main class="wrap">
-<section class="card">
-<h2>1. Upload PDF</h2>
-<div class="upload">
-<input id="file" type="file" multiple accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,.gif,.bmp,.svg,.txt,.html,.htm,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/*,text/plain,text/html">
-<p class="muted">Select one or multiple files. Files are combined in the order selected and processed locally in your browser.</p>
-<div class="info" style="text-align:left;margin-top:12px">
-<strong>Supported inputs</strong><br>
-PDF (single or multiple), DOCX, JPG/JPEG, PNG, WebP, GIF, BMP, SVG, TXT and HTML.<br>
-<span class="small">DOCX, text and HTML are converted to printable pages. Images become individual PDF pages. Password-protected PDFs, legacy DOC files, TIFF and HEIC/HEIF are not currently supported.</span>
-</div>
-<div id="fileInfo" class="muted">No files selected</div>
-</div>
-<div id="status" class="status" role="status" aria-live="polite"></div>
-</section>
+<nav class="main-nav" aria-label="Main navigation">
+  <button type="button" class="main-nav-btn active" data-view="landingPage">Home & Upload</button>
+  <button type="button" class="main-nav-btn" data-view="workspacePage">Print Workspace</button>
+  <button type="button" class="main-nav-btn" data-view="toolkitPage">PDF Toolkit</button>
+</nav>
 
-<section class="card">
+  <section class="ad-panel ad-panel-header" aria-label="Advertisement"><span class="ad-label">Advertisement</span><div class="ad-placeholder" data-adsense-slot="REPLACE_WITH_HEADER_SLOT_ID"><strong>Ad space</strong><span>Responsive advertisement placement</span></div></section>
+  <section id="landingPage" class="app-page landing-page">
+    <div class="hero">
+      <div class="hero-copy">
+        <span class="eyebrow"><span class="pulse-dot"></span> SMART DOCUMENT & PRINT WORKSPACE</span>
+        <h2>Make every sheet<br><span>work smarter.</span></h2>
+        <p>Convert, arrange and prepare documents for compact, clean duplex printing — all in your browser.</p>
+        <div class="hero-points">
+          <span>✓ Multiple file formats</span><span>✓ Flexible page layouts</span><span>✓ Local browser processing</span>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+        <div class="float-card float-back"><span class="mini-lines"></span><span class="mini-lines short"></span><span class="mini-lines"></span></div>
+        <div class="float-card float-front">
+          <div class="mini-grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <b>PDF</b><small>PRINT READY</small>
+        </div>
+        <div class="spark spark-a">✦</div><div class="spark spark-b">✧</div>
+      </div>
+    </div>
+
+    <div class="landing-grid">
+      <section class="upload-card">
+        <div class="section-kicker">GET STARTED</div>
+        <h3>Upload your documents</h3>
+        <p class="subtle">Choose one or multiple files. We'll take you to the workspace as soon as they're imported.</p>
+        <div class="upload landing-upload">
+          <div class="upload-icon"><span>↑</span></div>
+          <strong>Choose files to get started</strong>
+          <span class="subtle">PDF, DOCX, images, TXT or HTML</span>
+          <input id="file" type="file" multiple accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,.gif,.bmp,.svg,.txt,.html,.htm,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/*,text/plain,text/html">
+          <label class="file-pick" for="file">Browse files</label>
+          <div class="upload-note">Files are processed locally in your browser.</div>
+        </div>
+        <div id="fileInfo" class="muted file-info">No files selected</div>
+        <div id="status" class="status" role="status" aria-live="polite"></div>
+        <div class="format-note"><b>Supported:</b> PDF, DOCX, JPG, PNG, WebP, GIF, BMP, SVG, TXT and HTML. Password-protected PDFs, legacy DOC, TIFF and HEIC/HEIF are not supported.</div>
+      </section>
+
+      <section class="guide-card">
+        <div class="section-kicker">QUICK GUIDE</div>
+        <h3>How to use Micro Master AI</h3>
+        <div class="guide-steps">
+          <div class="guide-step"><span class="step-num">01</span><div><b>Upload files</b><p>Select one or more documents. They are combined in the order selected.</p></div></div>
+          <div class="guide-step"><span class="step-num">02</span><div><b>Choose your layout</b><p>Select pages per sheet, paper size, orientation and sequence.</p></div></div>
+          <div class="guide-step"><span class="step-num">03</span><div><b>Preview and edit</b><p>Check front and back, then rearrange, rotate or remove pages.</p></div></div>
+          <div class="guide-step"><span class="step-num">04</span><div><b>Export and print</b><p>Generate the arranged PDF, download it or send it to your printer.</p></div></div>
+        </div>
+        <div class="example-box">
+          <div class="example-title">EXAMPLE · 9 PAGES PER SIDE</div>
+          <div class="example-sides">
+            <div><small>FRONT</small><div class="example-sheet"><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i><i>6</i><i>7</i><i>8</i><i>9</i></div></div>
+            <div class="example-arrow">→</div>
+            <div><small>BACK</small><div class="example-sheet back"><i>10</i><i>11</i><i>12</i><i>13</i><i>14</i><i>15</i><i>16</i><i>17</i><i>18</i></div></div>
+          </div>
+          <p>Linear sequence example: pages 1–9 on the front, followed by 10–18 on the back.</p>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <section id="workspacePage" class="app-page workspace-page hidden">
+    <div class="workspace-top">
+      <div><span class="section-kicker">YOUR WORKSPACE</span><h2>Arrange & print</h2><p class="subtle">Configure your sheet, inspect the preview and export when ready.</p></div>
+      <button id="backToUpload" class="back-button" type="button">← Upload more files</button>
+    </div>
+    <div class="workspace-filebar"><span class="file-status-dot"></span><span id="workspaceFileInfo">Files imported</span><span class="local-tag">LOCAL PROCESSING</span></div>
+    <nav class="workspace-stepper" aria-label="Printing workflow">
+      <div class="workflow-step active"><span>1</span><div><b>Configure</b><small>Layout & sequence</small></div></div>
+      <i></i>
+      <div class="workflow-step"><span>2</span><div><b>Preview</b><small>Inspect & edit</small></div></div>
+      <i></i>
+      <div class="workflow-step"><span>3</span><div><b>Export</b><small>Download & print</small></div></div>
+    </nav>
+    <div class="workspace-intro">
+      <div><span class="section-kicker">PRINT WORKFLOW</span><h3>Prepare your print layout</h3><p>Start with your paper and page arrangement. Generate a preview to inspect both sides, make edits, then export your PDF.</p><small id="draftStatus" class="subtle">Auto-save restores your last imported PDF on this device.</small></div>
+      <div class="workspace-illustration" aria-hidden="true"><div class="ws-sheet ws-sheet-back"></div><div class="ws-sheet ws-sheet-front"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><b>PDF</b></div>
+    </div>
+    <div class="workspace-content">
+      <div class="workspace-controls">
+        <section class="card">
 <h2>2. Page layout and paper</h2>
 <div class="grid">
 <label class="field"><span>Pages per side</span>
@@ -55,15 +123,21 @@ PDF (single or multiple), DOCX, JPG/JPEG, PNG, WebP, GIF, BMP, SVG, TXT and HTML
 <option value="custom">Custom grid</option>
 </select></label>
 <label class="field"><span>Paper size</span>
-<select id="paper"><option value="A4">A4</option><option value="A3">A3</option><option value="A5">A5</option><option value="Letter">US Letter</option><option value="Legal">US Legal</option></select></label>
+<select id="paper"><option value="A4">A4</option><option value="A3">A3</option><option value="A5">A5</option><option value="Letter">US Letter</option><option value="Legal">US Legal</option><option value="Custom">Custom dimensions</option></select></label>
 <label class="field"><span>Orientation</span>
 <select id="orientation"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
+</div>
+<div id="customPaper" class="grid hidden" style="margin-top:14px">
+<label class="field"><span>Custom paper width (mm)</span><input id="paperWidth" type="number" min="50" max="1000" value="210"></label>
+<label class="field"><span>Custom paper height (mm)</span><input id="paperHeight" type="number" min="50" max="1000" value="297"></label>
 </div>
 <div id="customGrid" class="grid hidden" style="margin-top:14px">
 <label class="field"><span>Rows</span><input id="rows" type="number" min="1" max="10" value="3"></label>
 <label class="field"><span>Columns</span><input id="cols" type="number" min="1" max="10" value="3"></label>
 </div>
 <div class="field" style="margin-top:14px">
+<label class="inline-check"><input id="darkMode" type="checkbox"> Dark mode</label>
+<label class="inline-check"><input id="saveSettings" type="checkbox" checked> Remember my settings on this device</label>
 <label class="inline-check"><input id="showBorder" type="checkbox" checked> Draw border around each page cell</label>
 </div>
 <details class="more-options" style="margin-top:12px">
@@ -78,20 +152,23 @@ PDF (single or multiple), DOCX, JPG/JPEG, PNG, WebP, GIF, BMP, SVG, TXT and HTML
 <label class="field"><span>Outer margin (mm)</span><input id="margin" type="number" min="0" max="30" value="8" step="1"></label>
 <label class="field"><span>Gap between pages (mm)</span><input id="gap" type="number" min="0" max="20" value="2" step="0.5"></label>
 <label class="field"><span>Border thickness (pt)</span><input id="borderWidth" type="number" min="0.1" max="5" step="0.1" value="0.5"></label>
+<label class="field"><span>Printer duplex flip preset</span><select id="duplexFlip"><option value="long">Flip on long edge</option><option value="short">Flip on short edge</option></select></label>
 </div>
 </details>
-<div class="info" style="margin-top:14px">Each physical sheet uses <strong>2 × pages-per-side</strong> source pages: one output PDF page for the front, followed by one for the back. The final sheet is left blank where source pages run out.</div>
+<details class="info-tip"><summary aria-label="About sheet pairing" title="About sheet pairing">ℹ️</summary><div>Each physical sheet uses <strong>2 × pages-per-side</strong> source pages: one output PDF page for the front, followed by one for the back. The final sheet is left blank where source pages run out.</div></details>
 </section>
 
 <section class="card">
 <h2>3. Duplex page ordering</h2>
+
+<details class="info-tip"><summary aria-label="Duplex flip help" title="Duplex flip help">ℹ️</summary><div>This preset is a reminder only. Choose the matching long-edge or short-edge option in your printer dialog. Printer behavior varies by model; verify with a test sheet.</div></details>
 <div class="pills">
 <label class="pill"><input type="radio" name="duplex" value="auto" checked>Automatic ordering</label>
 <label class="pill"><input type="radio" name="duplex" value="manual">Manual ordering</label>
 </div>
 <label class="field" style="margin-top:14px"><span>Automatic sequence</span>
-<select id="sequenceMode"><option value="notebook">Notebook pattern (odd front / even back)</option><option value="linear">Simple linear sequence (1, 2, 3…)</option></select></label>
-<p class="muted" id="sequenceHelp">Notebook pattern places odd-numbered pages on the front and even-numbered pages on the back, reversed within each row. Linear sequence fills the front from 1 onward, then continues on the back.</p>
+<select id="sequenceMode"><option value="notebook">Notebook pattern (odd front / even back)</option><option value="linear">Simple linear sequence (1, 2, 3…)</option><option value="reverse">Reverse sequence</option><option value="custom">Custom sequence (manual order)</option></select></label>
+<details class="info-tip sequence-tip"><summary aria-label="Sequence help" title="Sequence help">ℹ️</summary><div id="sequenceHelp">Notebook pattern places odd-numbered pages on the front and even-numbered pages on the back, reversed within each row. Linear sequence fills the front from 1 onward, then continues on the back.</div></details>
 <div id="manualFields" class="grid hidden" style="margin-top:14px">
 <label class="field"><span>Front-side order (page numbers within one sheet)</span><textarea id="frontOrder" spellcheck="false"></textarea></label>
 <label class="field"><span>Back-side order (page numbers within one sheet)</span><textarea id="backOrder" spellcheck="false"></textarea></label>
@@ -102,20 +179,28 @@ PDF (single or multiple), DOCX, JPG/JPEG, PNG, WebP, GIF, BMP, SVG, TXT and HTML
 <section class="card">
 <h2>4. Preview and export</h2>
 <div class="actions">
-<button id="generate" class="primary" disabled>Generate preview PDF</button>
+<button id="generate" class="primary generate-main" disabled><span>✦</span> Generate preview PDF</button>
 <button id="openPreview" class="secondary" disabled>Open preview PDF</button>
 <button id="download" class="secondary" disabled>Download arranged PDF</button>
 <button id="print" class="print" disabled>Print arranged PDF</button>
 </div>
 <div id="resultInfo" class="stats"></div>
 <div id="previewArea">
-  <div class="preview-placeholder">Upload a PDF and generate the sheet preview. Each miniature page will be directly editable.</div>
+  <div class="preview-placeholder workspace-empty-state"><div class="empty-visual"><span>PDF</span><i>↗</i></div><b>Your print preview will appear here</b><p>Generate the preview to see your arranged sheets. You can then inspect, reorder, rotate or remove pages.</p></div>
   <div id="pageEditor" class="page-editor hidden">
     <div class="editor-toolbar">
       <div><h3 style="margin:0">Sheet preview & editor</h3><div class="muted">This is the actual print layout. Edit pages directly in this grid.</div></div>
       <button id="resetEdits" class="secondary" type="button">Reset edits</button>
     </div>
     <p class="editor-help">Delete with ×. Drag one page onto another, or tap two pages to swap. Double-click or double-tap a page to inspect it larger.</p>
+    <div class="editor-actions">
+      <button id="rotatePage" class="secondary" type="button" disabled>Rotate selected 90°</button>
+      <button id="duplicatePage" class="secondary" type="button" disabled>Duplicate selected</button>
+      <button id="deleteSelected" class="secondary" type="button" disabled>Delete selected</button>
+      <button id="undoEdit" class="secondary" type="button" disabled>Undo</button>
+      <button id="redoEdit" class="secondary" type="button" disabled>Redo</button>
+    </div>
+    <p class="small">Select a page, then use the editor actions. Use Ctrl/Command-click or long-press is not required; page selection remains single-page for now.</p>
     <div id="editorSheets"></div>
     <div class="actions"><button id="rebuild" class="primary" type="button" disabled>Apply edits and rebuild PDF</button></div>
   </div>
@@ -146,21 +231,101 @@ PDF (single or multiple), DOCX, JPG/JPEG, PNG, WebP, GIF, BMP, SVG, TXT and HTML
   </div>
 </section>
 
-<section class="card">
-<h2>Printing instructions</h2>
-<ol class="muted">
+<section class="card print-instructions-card">
+<h2>Printing instructions <details class="info-tip inline-info"><summary aria-label="Show printing instructions" title="Show printing instructions">ℹ️</summary><div class="print-help-content"><ol class="muted">
 <li>Use <strong>Print arranged PDF</strong> to open the generated PDF in a new tab, or download it first.</li>
 <li>In your PDF viewer, choose <strong>Actual size</strong> or <strong>100%</strong>; do not select “Multiple pages per sheet” again.</li>
-<li>On phones and tablets, open the PDF in the device PDF viewer and use its Share / menu → Print option if the browser does not show a print dialog.</li>
+<li>On phones and tablets, use the PDF viewer's Share / menu → Print option if the browser does not show a print dialog.</li>
 <li>Enable two-sided / duplex printing when supported by your printer.</li>
-<li>Start with a test sheet. Choose the printer's long-edge or short-edge flip setting based on how the paper feeds and the required back-side orientation.</li>
-</ol>
-<div class="warning">Duplex printers differ in how they flip paper. The PDF controls page placement, but the correct long-edge/short-edge setting must be verified with a test print. This tool does not physically rotate the back side for every printer model.</div>
+<li>Start with a test sheet and verify long-edge or short-edge flipping.</li>
+</ol><div class="warning">The correct flip setting depends on your printer. This tool does not physically rotate the back side for every printer model.</div></div></details></h2>
 </section>
+
+      </div>
+    </div>
+  </section>
+
+<section id="toolkitPage" class="app-page toolkit-page hidden">
+  <div class="workspace-top">
+    <div><span class="section-kicker">PAGE 3 · PDF TOOLKIT</span><h2>PDF tools</h2>
+    <p class="subtle">Merge, extract, rotate, watermark, compress and export PDF pages.</p></div>
+    <button id="toolkitBack" class="back-button" type="button">← Back to print workspace</button>
+  </div>
+  <section class="card toolkit-upload-card">
+    <div class="section-kicker">SOURCE FILES</div>
+    <h3>Select PDF files</h3>
+    <p class="subtle">Choose one or more PDFs. Multiple files can be merged in the order selected.</p>
+    <input id="toolkitFiles" type="file" accept="application/pdf,.pdf" multiple>
+    <div id="toolkitFileInfo" class="muted">No PDF files selected</div>
+    <div id="toolkitProgress" class="progress-track hidden"><span id="toolkitProgressBar"></span></div>
+    <div id="toolkitStatus" class="status" role="status" aria-live="polite"></div>
+  </section>
+  <div class="toolkit-grid">
+    <section class="card">
+      <h3>1. Merge PDFs</h3>
+      <p class="subtle">Combine all selected PDFs into one document in selection order.</p>
+      <button id="toolMerge" class="primary" type="button">Merge PDFs</button>
+    </section>
+    <section class="card">
+      <h3>2. Extract / split pages</h3>
+      <p class="subtle">Enter page numbers or ranges. Example: 1-3, 5, 8-10.</p>
+      <label class="field"><span>Pages to extract</span><input id="toolPages" type="text" placeholder="1-3, 5, 8-10"></label>
+      <button id="toolExtract" class="primary" type="button">Extract selected pages</button>
+    </section>
+    <section class="card">
+      <h3>3. Rotate pages</h3>
+      <p class="subtle">Rotate all pages in the first selected PDF.</p>
+      <label class="field"><span>Rotation</span><select id="toolRotation"><option value="90">90° clockwise</option><option value="180">180°</option><option value="270">270° clockwise</option></select></label>
+      <button id="toolRotate" class="primary" type="button">Rotate PDF</button>
+    </section>
+    <section class="card">
+      <h3>4. Add watermark</h3>
+      <p class="subtle">Add a centered text watermark to every page.</p>
+      <label class="field"><span>Watermark text</span><input id="toolWatermark" type="text" maxlength="60" placeholder="CONFIDENTIAL"></label>
+      <button id="toolWatermarkBtn" class="primary" type="button">Apply watermark</button>
+    </section>
+    <section class="card">
+      <h3>5. Compress PDF</h3>
+      <p class="subtle">Rasterize pages to JPEG to reduce file size. This flattens text and may reduce quality.</p>
+      <label class="field"><span>JPEG quality <b id="qualityValue">75%</b></span><input id="toolQuality" type="range" min="35" max="95" value="75"></label>
+      <button id="toolCompress" class="primary" type="button">Create compressed PDF</button>
+    </section>
+    <section class="card">
+      <h3>6. Export pages as images</h3>
+      <p class="subtle">Render every page of the first PDF to PNG files in a ZIP archive.</p>
+      <button id="toolImages" class="primary" type="button">Export pages as PNG</button>
+    </section>
+    <section class="card">
+      <h3>7. OCR text extraction</h3>
+      <p class="subtle">Recognize text from scanned PDF pages using Tesseract.js. Requires internet for the OCR engine and language data.</p>
+      <label class="field"><span>OCR language</span><select id="ocrLanguage"><option value="eng">English</option><option value="hin">Hindi</option><option value="mar">Marathi</option></select></label>
+      <button id="toolOCR" class="primary" type="button">Extract searchable text (.txt)</button>
+    </section>
+  </div>
+  
+<section class="card">
+  <h3>8. Printer calibration sheet</h3>
+  <p class="subtle">Create an A4 test page with a 100 mm ruler, center marks and margin guides. Print at Actual Size / 100%.</p>
+  <button id="toolCalibration" class="primary" type="button">Download calibration sheet</button>
+</section>
+
+  <section class="card">
+    <h3>Tool limitations</h3>
+    <ul class="muted">
+      <li>PDF password decryption/protection is not included; encrypted PDFs may fail to open.</li>
+      <li>Compression is lossy image-based compression: selectable text, vector graphics, links and form fields become page images.</li>
+      <li>OCR uses a browser-loaded OCR engine and language data; accuracy depends on scan quality and language.</li>
+      <li>All processing is performed in this browser tab. Large files may need substantial memory.</li>
+    </ul>
+  </section>
+</section>
+
 </main>
-<footer>Micro Master AI · Browser-based processing · Uses PDF-Lib and PDF.js via CDN</footer>
+
+<footer>Micro Master AI · Browser-based PDF & print studio · Files stay on your device</footer>
 
 
   <script src="app.js"></script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script>
 </body>
 </html>

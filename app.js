@@ -1,6 +1,6 @@
 (() => {
 const $ = id => document.getElementById(id);
-const state = { sourceBytes:null, sourceDoc:null, sourcePdfJs:null, outputBytes:null, previewPdf:null, currentPreview:0, outputUrl:null, pageCount:0, placements:null, selectedCell:null, editorRows:0, editorCols:0, editorN:0 };
+const state = { sourceBytes:null, sourceDoc:null, sourcePdfJs:null, outputBytes:null, previewPdf:null, currentPreview:0, outputUrl:null, pageCount:0, placements:null, selectedCell:null, editorRows:0, editorCols:0, editorN:0, rotations:{}, history:[], future:[] };
 const PAPER = {
  A4:[595.28,841.89], A3:[841.89,1190.55], A5:[419.53,595.28],
  Letter:[612,792], Legal:[612,1008]
@@ -9,6 +9,41 @@ if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc =
  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
 function say(message,kind='') { $('status').textContent=message; $('status').className='status '+kind; }
+const DRAFT_DB='MicroMasterAIDrafts',DRAFT_STORE='projects';
+function openDraftDB(){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open(DRAFT_DB,1);
+  req.onupgradeneeded=()=>req.result.createObjectStore(DRAFT_STORE,{keyPath:'id'});
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+ });
+}
+async function persistCurrentDraft(){
+ if(!state.sourceBytes)return;
+ try{
+  const db=await openDraftDB(),tx=db.transaction(DRAFT_STORE,'readwrite');
+  tx.objectStore(DRAFT_STORE).put({id:'last',bytes:state.sourceBytes.slice().buffer,pageCount:state.pageCount,savedAt:Date.now()});
+  await new Promise((res,rej)=>{tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});
+  db.close();
+  const el=$('draftStatus');if(el)el.textContent='Last imported PDF saved on this device';
+ }catch(err){console.warn('Draft auto-save unavailable:',err);}
+}
+async function restoreLastDraft(){
+ try{
+  const db=await openDraftDB(),tx=db.transaction(DRAFT_STORE,'readonly'),req=tx.objectStore(DRAFT_STORE).get('last');
+  const record=await new Promise((res,rej)=>{req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error);});
+  db.close();
+  if(!record?.bytes)return;
+  state.sourceBytes=new Uint8Array(record.bytes);
+  state.sourceDoc=await PDFLib.PDFDocument.load(state.sourceBytes);
+  state.pageCount=state.sourceDoc.getPageCount();
+  $('fileInfo').textContent=`Restored saved project · ${state.pageCount} page(s) · saved ${new Date(record.savedAt).toLocaleString()}`;
+  $('workspaceFileInfo').textContent=$('fileInfo').textContent;
+  $('generate').disabled=false;
+  say('Your last imported PDF project was restored from this device.','ok');
+  // Keep the landing page as the initial view; restored content is available in the workspace when opened.
+ }catch(err){console.warn('No restorable draft:',err);}
+}
+
 function gridSize() {
  const v=$('layout').value;
  if(v==='custom') return {rows:Number($('rows').value),cols:Number($('cols').value)};
@@ -36,6 +71,9 @@ function orders() {
  if($('sequenceMode') && $('sequenceMode').value==='linear') {
    for(let i=1;i<=n;i++) front.push(i);
    for(let i=n+1;i<=n*2;i++) back.push(i);
+ } else if($('sequenceMode') && $('sequenceMode').value==='reverse') {
+   for(let i=n;i>=1;i--) front.push(i);
+   for(let i=n*2;i>n;i--) back.push(i);
  } else {
    for(let r=0;r<rows;r++) for(let c=0;c<cols;c++) {
      front.push(r*2*cols+2*c+1); // 1-based odd page numbers
@@ -63,14 +101,16 @@ function parseManual(text,expected,parity,label) {
 }
 function getOrders() {
  const o=orders();
- if(mode()==='auto') return o;
+ if(mode()==='auto' && $('sequenceMode').value!=='custom') return o;
  return {...o,
-   front:parseManual($('frontOrder').value,o.n,$('sequenceMode').value==='linear'?null:1,'Front-side order'),
-   back:parseManual($('backOrder').value,o.n,$('sequenceMode').value==='linear'?null:0,'Back-side order')
+   front:parseManual($('frontOrder').value,o.n,$('sequenceMode').value==='notebook'?1:null,'Front-side order'),
+   back:parseManual($('backOrder').value,o.n,$('sequenceMode').value==='notebook'?0:null,'Back-side order')
  };
 }
 function outputDimensions() {
- let [w,h]=PAPER[$('paper').value];
+ let [w,h]=$('paper').value==='Custom'
+   ? [mmToPt(Number($('paperWidth').value)||210),mmToPt(Number($('paperHeight').value)||297)]
+   : PAPER[$('paper').value];
  if($('orientation').value==='landscape') [w,h]=[h,w];
  return [w,h];
 }
@@ -95,11 +135,11 @@ function drawImposedSide(outDoc, embedded, placement, width, height, rows, cols)
    if(!src) return;
    const sw=src.width,sh=src.height;
    if($('fit').value==='stretch') {
-     page.drawPage(src,{x,y,width:cellW,height:cellH});
+     page.drawPage(src,{x,y,width:cellW,height:cellH,rotate:PDFLib.degrees(state.rotations[sourceIndex]||0)});
    } else {
      const scale=Math.min(cellW/sw,cellH/sh);
      const dw=sw*scale,dh=sh*scale;
-     page.drawPage(src,{x:x+(cellW-dw)/2,y:y+(cellH-dh)/2,width:dw,height:dh});
+     page.drawPage(src,{x:x+(cellW-dw)/2,y:y+(cellH-dh)/2,width:dw,height:dh,rotate:PDFLib.degrees(state.rotations[sourceIndex]||0)});
    }
  });
  return page;
@@ -117,6 +157,63 @@ function createPlacements(pageCount,o) {
  }
  return placements;
 }
+
+function snapshotEdit(){
+ state.history.push(JSON.stringify({placements:state.placements,rotations:state.rotations}));
+ if(state.history.length>40)state.history.shift();
+ state.future=[];
+ updateHistoryButtons();
+}
+function updateHistoryButtons(){
+ if($('undoEdit'))$('undoEdit').disabled=!state.history.length;
+ if($('redoEdit'))$('redoEdit').disabled=!state.future.length;
+ const has=!!state.selectedCell;
+ ['rotatePage','duplicatePage','deleteSelected'].forEach(id=>{if($(id))$(id).disabled=!has;});
+}
+function restoreSnapshot(raw){
+ const s=JSON.parse(raw);state.placements=s.placements;state.rotations=s.rotations||{};
+ clearSelection();renderEditor();markEditorDirty();updateHistoryButtons();
+}
+function undoEdit(){
+ if(!state.history.length)return;
+ state.future.push(JSON.stringify({placements:state.placements,rotations:state.rotations}));
+ restoreSnapshot(state.history.pop());
+}
+function redoEdit(){
+ if(!state.future.length)return;
+ state.history.push(JSON.stringify({placements:state.placements,rotations:state.rotations}));
+ restoreSnapshot(state.future.pop());
+}
+function rotateSelected(){
+ if(!state.selectedCell)return;
+ snapshotEdit();
+ const index=getCell(state.selectedCell);
+ state.rotations[index]=((state.rotations[index]||0)+90)%360;
+ renderEditor();markEditorDirty();
+}
+function duplicateSelected(){
+ if(!state.selectedCell)return;
+ snapshotEdit();
+ const index=getCell(state.selectedCell);
+ const sheet=state.placements[state.selectedCell.sheet];
+ const side=state.selectedCell.side;
+ let target=sheet[side].findIndex(v=>v===null);
+ if(target<0){
+   const blank={front:Array(state.editorN).fill(null),back:Array(state.editorN).fill(null)};
+   state.placements.push(blank);target=0;
+   state.currentPreview=(state.placements.length-1)*2+(side==='back'?1:0);
+   state.placements[state.placements.length-1][side][target]=index;
+ }else sheet[side][target]=index;
+ clearSelection();renderEditor();markEditorDirty();
+}
+function deleteSelected(){
+ if(!state.selectedCell)return;
+ snapshotEdit();
+ setCell(state.selectedCell,null);compactPlacements();clearSelection();
+ state.currentPreview=Math.min(state.currentPreview,Math.max(0,state.placements.length*2-1));
+ renderEditor();markEditorDirty();
+}
+
 function markEditorDirty(){
  $('rebuild').disabled=false;
  $('download').disabled=true;
@@ -181,6 +278,7 @@ function swapOrSelect(ref,element){
  }
  const a=state.selectedCell,b=ref;
  if(a.sheet===b.sheet && a.side===b.side && a.index===b.index){clearSelection();return;}
+ snapshotEdit();
  const av=getCell(a),bv=getCell(b);
  setCell(a,bv);setCell(b,av);
  clearSelection();
@@ -231,14 +329,17 @@ async function renderEditor(){
      cell.draggable=true;
      const del=document.createElement('button');del.type='button';del.className='delete-page';del.textContent='×';del.title=`Delete source PDF page ${sourceIndex+1}`;del.setAttribute('aria-label',`Delete page ${sourceIndex+1}`);
      del.addEventListener('click',ev=>{
-       ev.stopPropagation();setCell({sheet:sheetIndex,side,index},null);compactPlacements();clearSelection();
+       ev.stopPropagation();snapshotEdit();setCell({sheet:sheetIndex,side,index},null);compactPlacements();clearSelection();
        state.currentPreview=Math.min(state.currentPreview,state.placements.length*2-1);
        renderEditor();markEditorDirty();
      });
      cell.appendChild(del);
-     const canvas=document.createElement('canvas');canvas.setAttribute('aria-label',`Thumbnail of original PDF page ${sourceIndex+1}`);cell.appendChild(canvas);
+     const canvas=document.createElement('canvas');canvas.setAttribute('aria-label',`Thumbnail of original PDF page ${sourceIndex+1}`);canvas.style.transform=`rotate(${state.rotations[sourceIndex]||0}deg)`;cell.appendChild(canvas);
      const num=document.createElement('div');num.className='page-number';num.textContent=`PDF page ${sourceIndex+1}`;cell.appendChild(num);
-     cell.addEventListener('click',()=>swapOrSelect({sheet:sheetIndex,side,index},cell));
+     cell.addEventListener('click',ev=>{
+       if(ev.ctrlKey||ev.metaKey){state.selectedCell={sheet:sheetIndex,side,index};cell.classList.add('selected');updateHistoryButtons();}
+       else {swapOrSelect({sheet:sheetIndex,side,index},cell);updateHistoryButtons();}
+     });
      cell.addEventListener('dblclick',()=>openOriginalPage(sourceIndex));
      cell.title='Tap to select and swap. Double-click to inspect this original page.';
      cell.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();swapOrSelect({sheet:sheetIndex,side,index},cell);}});
@@ -252,6 +353,7 @@ async function renderEditor(){
        ev.preventDefault();
        const from=state.selectedCell,to={sheet:sheetIndex,side,index};
        if(from && !(from.sheet===to.sheet&&from.side===to.side&&from.index===to.index)){
+         snapshotEdit();
          const av=getCell(from),bv=getCell(to);setCell(from,bv);setCell(to,av);
          compactPlacements();clearSelection();renderEditor();markEditorDirty();
        }
@@ -262,6 +364,7 @@ async function renderEditor(){
  });
  sheet.appendChild(cells);root.appendChild(sheet);
  $('pageLabel').textContent=`Sheet ${sheetIndex+1} · ${side==='front'?'Front':'Back'} · Preview ${state.currentPreview+1} of ${state.placements.length*2}`;
+ updateHistoryButtons();
  $('prev').disabled=state.currentPreview===0;
  $('next').disabled=state.currentPreview>=state.placements.length*2-1;
 }
@@ -422,21 +525,48 @@ $('file').addEventListener('change',async e=>{
  try{
    state.sourceBytes=await combineInputFiles(files);
    const doc=await PDFLib.PDFDocument.load(state.sourceBytes);
-   state.sourceDoc=doc;state.pageCount=doc.getPageCount();
+   state.sourceDoc=doc;state.pageCount=doc.getPageCount();await persistCurrentDraft();
    $('fileInfo').textContent=`${files.length} input file(s) · ${state.pageCount} combined page(s) · ${files.reduce((n,f)=>n+f.size,0)/1024/1024|0} MB source`;
-   $('generate').disabled=false;say('Files imported and combined. Configure the layout, then generate the preview.','ok');
+   $('generate').disabled=false;say('Files imported and combined. Configure the layout, then generate the preview.','ok');document.dispatchEvent(new CustomEvent('microMaster:projectSaved',{detail:{label:files.map(f=>f.name).join(', '),details:`${state.pageCount} pages imported`}}));showAppPage('workspace');
  }catch(err){
    console.error(err);state.sourceBytes=null;$('generate').disabled=true;
    say(err.message||'One or more files could not be imported.','error');
  }
 });
+$('paper').addEventListener('change',()=>{$('customPaper').classList.toggle('hidden',$('paper').value!=='Custom');});
 $('layout').addEventListener('change',updateLayoutUI);
 $('sequenceMode').addEventListener('change',updateLayoutUI);
 $('rows').addEventListener('input',updateLayoutUI);
 $('cols').addEventListener('input',updateLayoutUI);
 document.querySelectorAll('input[name="duplex"]').forEach(el=>el.addEventListener('change',()=>{
- $('manualFields').classList.toggle('hidden',mode()!=='manual');
+ $('manualFields').classList.toggle('hidden',mode()!=='manual'||$('sequenceMode').value==='custom');
 }));
+$('sequenceMode').addEventListener('change',()=>{
+ $('manualFields').classList.toggle('hidden',mode()!=='manual' && $('sequenceMode').value!=='custom');
+ if($('sequenceMode').value==='custom')$('manualFields').classList.remove('hidden');
+ updateLayoutUI();
+});
+$('darkMode').addEventListener('change',()=>document.body.classList.toggle('dark-mode',$('darkMode').checked));
+const settingIds=['layout','paper','orientation','rows','cols','fit','utilization','gridOptimize','margin','gap','borderWidth','sequenceMode','duplexFlip','paperWidth','paperHeight','showBorder','darkMode'];
+function saveSettings(){
+ if(!$('saveSettings').checked)return;
+ const data={};settingIds.forEach(id=>{const el=$(id);if(el)data[id]=el.type==='checkbox'?el.checked:el.value;});
+ localStorage.setItem('microMasterV12Settings',JSON.stringify(data));
+}
+function loadSettings(){
+ try{const data=JSON.parse(localStorage.getItem('microMasterV12Settings')||'{}');settingIds.forEach(id=>{const el=$(id);if(el&&data[id]!==undefined){if(el.type==='checkbox')el.checked=data[id];else el.value=data[id];}});}catch(e){}
+ $('customPaper').classList.toggle('hidden',$('paper').value!=='Custom');
+ document.body.classList.toggle('dark-mode',$('darkMode').checked);
+}
+$('saveSettings').addEventListener('change',saveSettings);
+settingIds.forEach(id=>{const el=$(id);if(el)el.addEventListener('change',saveSettings);});
+$('rotatePage').addEventListener('click',rotateSelected);
+$('duplicatePage').addEventListener('click',duplicateSelected);
+$('deleteSelected').addEventListener('click',deleteSelected);
+$('undoEdit').addEventListener('click',undoEdit);
+$('redoEdit').addEventListener('click',redoEdit);
+loadSettings();
+restoreLastDraft();
 $('generate').addEventListener('click',generate);
 $('rebuild').addEventListener('click',buildOutput);
 $('resetEdits').addEventListener('click',async()=>{
@@ -480,42 +610,204 @@ $('prev').addEventListener('click',async()=>{if(state.currentPreview>0){state.cu
 $('next').addEventListener('click',async()=>{if(state.previewPdf&&state.currentPreview<state.previewPdf.numPages-1){state.currentPreview++;await renderPreview(state.currentPreview);}});
 window.addEventListener('resize',()=>{if(state.previewPdf)renderPreview(state.currentPreview);});
 updateLayoutUI();
+$('manualFields').classList.toggle('hidden',mode()!=='manual' && $('sequenceMode').value!=='custom');
 $('utilization').dispatchEvent(new Event('change'));
 })();
 
+/* Two-step application navigation */
+function showAppPage(page){
+  const landing=document.getElementById('landingPage');
+  const workspace=document.getElementById('workspacePage');
+  if(!landing||!workspace)return;
+  const isWorkspace=page==='workspace';
+  landing.classList.toggle('hidden',isWorkspace);
+  workspace.classList.toggle('hidden',!isWorkspace);
+  window.scrollTo({top:0,behavior:'smooth'});
+  if(isWorkspace){
+    const info=document.getElementById('fileInfo')?.textContent||'Files imported';
+    const target=document.getElementById('workspaceFileInfo');
+    if(target)target.textContent=info;
+  }
+}
+document.getElementById('backToUpload')?.addEventListener('click',()=>showAppPage('landing'));
 
-/* AdSense integration: configure real IDs before enabling.
-   Replace the values below with your AdSense publisher ID and ad slot IDs.
-   Do not click your own ads or encourage visitors to click them. */
-const MICRO_MASTER_ADSENSE = {
-  publisherId: "ca-pub-REPLACE_WITH_YOUR_PUBLISHER_ID",
-  headerSlot: "REPLACE_WITH_HEADER_SLOT_ID",
-  previewSlot: "REPLACE_WITH_PREVIEW_SLOT_ID"
-};
 
-(function setupMicroMasterAds() {
-  const cfg = MICRO_MASTER_ADSENSE;
-  const validPublisher = /^ca-pub-\d{16}$/.test(cfg.publisherId);
-  const validSlot = value => /^\d{6,}$/.test(value);
-  if (!validPublisher || !validSlot(cfg.headerSlot) || !validSlot(cfg.previewSlot)) return;
+/* V19 additions: project persistence, presets, recent activity and PDF toolkit */
+(function(){
+  const $ = id => document.getElementById(id);
+  const navButtons = [...document.querySelectorAll('.main-nav-btn')];
+  const views = ['landingPage','workspacePage','toolkitPage'];
+  function switchView(id){
+    views.forEach(v=>$(v)?.classList.toggle('hidden',v!==id));
+    navButtons.forEach(b=>b.classList.toggle('active',b.dataset.view===id));
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  navButtons.forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.view)));
+  switchView('landingPage');
+  $('toolkitBack')?.addEventListener('click',()=>switchView('workspacePage'));
+  $('backToUpload')?.addEventListener('click',()=>switchView('landingPage'));
 
-  const loader = document.createElement("script");
-  loader.async = true;
-  loader.crossOrigin = "anonymous";
-  loader.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${cfg.publisherId}`;
-  document.head.appendChild(loader);
-
-  document.querySelectorAll("[data-adsense-slot]").forEach(ad => {
-    ad.innerHTML = "";
-    const ins = document.createElement("ins");
-    ins.className = "adsbygoogle";
-    ins.style.display = "block";
-    ins.style.minHeight = "90px";
-    ins.setAttribute("data-ad-client", cfg.publisherId);
-    ins.setAttribute("data-ad-slot", ad.dataset.adsenseSlot);
-    ins.setAttribute("data-ad-format", "auto");
-    ins.setAttribute("data-full-width-responsive", "true");
-    ad.appendChild(ins);
-    (window.adsbygoogle = window.adsbygoogle || []).push({});
+  // Save a compact project record and settings locally. Source PDF bytes remain in memory
+  // unless the user explicitly saves a project snapshot.
+  const PROJECT_KEY='microMasterV19Projects';
+  function getProjects(){try{return JSON.parse(localStorage.getItem(PROJECT_KEY)||'[]')}catch(e){return []}}
+  function saveProjectRecord(label,details){
+    const arr=getProjects();
+    arr.unshift({id:Date.now(),label,details,updated:new Date().toISOString()});
+    localStorage.setItem(PROJECT_KEY,JSON.stringify(arr.slice(0,20)));
+  }
+  window.addEventListener('beforeunload',()=>{
+    try{
+      const settings={};['layout','paper','orientation','rows','cols','fit','utilization','gridOptimize','margin','gap','borderWidth','sequenceMode','duplexFlip','paperWidth','paperHeight','showBorder','darkMode'].forEach(id=>{const e=$(id);if(e)settings[id]=e.type==='checkbox'?e.checked:e.value});
+      localStorage.setItem('microMasterV19Settings',JSON.stringify(settings));
+    }catch(e){}
   });
+  try{
+    const s=JSON.parse(localStorage.getItem('microMasterV19Settings')||'{}');
+    Object.entries(s).forEach(([id,v])=>{const e=$(id);if(e){if(e.type==='checkbox')e.checked=!!v;else e.value=v}});
+    document.body.classList.toggle('dark-mode',!!$('darkMode')?.checked);
+  }catch(e){}
+
+  // Save and load reusable layout presets.
+  const presetWrap=document.createElement('div');
+  presetWrap.className='card';
+  presetWrap.innerHTML='<div class="preset-heading"><div><h3>Workspace presets</h3><p class="subtle">Save and reuse your preferred page layout and printing settings.</p></div><span class="preset-mark">PRESETS</span></div><div class="preset-controls"><div class="preset-save-group"><label for="presetName">Preset name</label><input id="presetName" type="text" placeholder="e.g. College notes" maxlength="32"><button id="savePreset" class="secondary" type="button">Save preset</button></div><div class="preset-load-group"><label for="presetSelect">Saved presets</label><select id="presetSelect" aria-label="Saved presets"><option value="">Choose a preset</option></select><div class="preset-action-row"><button id="loadPreset" class="primary" type="button">Apply preset</button><button id="deletePreset" class="secondary" type="button">Delete</button></div></div></div>';
+  presetWrap.classList.add('workspace-presets');presetWrap.style.margin='14px 0';
+  const workspaceContent=$('workspacePage')?.querySelector('.workspace-content');
+  if(workspaceContent)workspaceContent.prepend(presetWrap);
+  const PRESET_KEY='microMasterV19Presets';
+  const settingIds=['layout','paper','orientation','rows','cols','fit','utilization','gridOptimize','margin','gap','borderWidth','sequenceMode','duplexFlip','paperWidth','paperHeight','showBorder'];
+  function presets(){try{return JSON.parse(localStorage.getItem(PRESET_KEY)||'{}')}catch(e){return {}}}
+  function refreshPresets(){const sel=$('presetSelect');if(!sel)return;sel.innerHTML='<option value="">Choose preset</option>';Object.keys(presets()).forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n;sel.appendChild(o)})}
+  $('savePreset')?.addEventListener('click',()=>{
+    const name=$('presetName').value.trim();if(!name){alert('Enter a preset name.');return}
+    const p=presets(),data={};settingIds.forEach(id=>{const e=$(id);if(e)data[id]=e.type==='checkbox'?e.checked:e.value});
+    p[name]=data;localStorage.setItem(PRESET_KEY,JSON.stringify(p));refreshPresets();
+  });
+  $('loadPreset')?.addEventListener('click',()=>{
+    const p=presets(),data=p[$('presetSelect').value];if(!data)return;
+    Object.entries(data).forEach(([id,v])=>{const e=$(id);if(e){if(e.type==='checkbox')e.checked=!!v;else e.value=v;e.dispatchEvent(new Event('change'))}});
+    $('layout')?.dispatchEvent(new Event('change'));$('sequenceMode')?.dispatchEvent(new Event('change'));
+  });
+  $('deletePreset')?.addEventListener('click',()=>{
+    const p=presets(),n=$('presetSelect').value;if(!n)return;delete p[n];localStorage.setItem(PRESET_KEY,JSON.stringify(p));refreshPresets();
+  });
+  refreshPresets();
+
+  // PDF Toolkit state and helpers.
+  let pdfFiles=[];
+  $('toolkitFiles')?.addEventListener('change',e=>{
+    pdfFiles=Array.from(e.target.files||[]);
+    $('toolkitFileInfo').textContent=pdfFiles.length?pdfFiles.map(f=>`${f.name} (${(f.size/1048576).toFixed(2)} MB)`).join(' · '):'No PDF files selected';
+    $('toolkitStatus').textContent=pdfFiles.length?`${pdfFiles.length} PDF file(s) ready.`:'';
+  });
+  function toolStatus(msg,kind=''){const el=$('toolkitStatus');if(el){el.textContent=msg;el.className='status '+kind}}
+  function progress(v){const w=$('toolkitProgress'),b=$('toolkitProgressBar');if(w)w.classList.remove('hidden');if(b)b.style.width=Math.max(0,Math.min(100,v))+'%'}
+  function requireFiles(){if(!pdfFiles.length)throw new Error('Select at least one PDF file first.')}
+  async function firstPdf(){requireFiles();return PDFLib.PDFDocument.load(await pdfFiles[0].arrayBuffer())}
+  function parsePageList(input,max){
+    const out=[];
+    input.split(',').map(s=>s.trim()).filter(Boolean).forEach(part=>{
+      const m=part.match(/^(\d+)\s*-\s*(\d+)$/);
+      if(m){let a=+m[1],b=+m[2];if(a>b)[a,b]=[b,a];for(let n=a;n<=b;n++)out.push(n-1)}
+      else if(/^\d+$/.test(part))out.push(+part-1);
+      else throw new Error('Invalid page range. Use a format such as 1-3, 5, 8-10.');
+    });
+    if(!out.length||out.some(n=>n<0||n>=max))throw new Error(`Page numbers must be between 1 and ${max}.`);
+    if(new Set(out).size!==out.length)throw new Error('A page number appears more than once.');
+    return out;
+  }
+  async function savePdf(doc,name){
+    const bytes=await doc.save({useObjectStreams:true});
+    const blob=new Blob([bytes],{type:'application/pdf'}),url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+    toolStatus(`Created ${name} (${(bytes.length/1048576).toFixed(2)} MB).`,'ok');
+  }
+  async function runTool(label,fn){
+    try{toolStatus(label+'…');progress(8);await fn();progress(100)}
+    catch(err){console.error(err);toolStatus(err.message||'The operation failed.','error')}
+  }
+  $('toolMerge')?.addEventListener('click',()=>runTool('Merging PDFs',async()=>{
+    requireFiles();const out=await PDFLib.PDFDocument.create();
+    for(let i=0;i<pdfFiles.length;i++){progress(10+80*(i/pdfFiles.length));const src=await PDFLib.PDFDocument.load(await pdfFiles[i].arrayBuffer());const pages=await out.copyPages(src,src.getPageIndices());pages.forEach(p=>out.addPage(p))}
+    await savePdf(out,'merged-document.pdf');
+  }));
+  $('toolExtract')?.addEventListener('click',()=>runTool('Extracting pages',async()=>{
+    const src=await firstPdf(),ids=parsePageList($('toolPages').value,src.getPageCount()),out=await PDFLib.PDFDocument.create();
+    const pages=await out.copyPages(src,ids);pages.forEach(p=>out.addPage(p));await savePdf(out,'extracted-pages.pdf');
+  }));
+  $('toolRotate')?.addEventListener('click',()=>runTool('Rotating pages',async()=>{
+    const doc=await firstPdf(),deg=Number($('toolRotation').value);
+    doc.getPages().forEach(p=>p.setRotation(PDFLib.degrees((p.getRotation().angle+deg)%360)));
+    await savePdf(doc,'rotated-document.pdf');
+  }));
+  $('toolWatermarkBtn')?.addEventListener('click',()=>runTool('Adding watermark',async()=>{
+    const doc=await firstPdf(),label=$('toolWatermark').value.trim();if(!label)throw new Error('Enter watermark text.');
+    const font=await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+    doc.getPages().forEach(p=>{const {width,height}=p.getSize();p.drawText(label,{x:width*.12,y:height*.48,size:Math.max(18,Math.min(width,height)*.055),font,color:PDFLib.rgb(.65,.68,.72),opacity:.32,rotate:PDFLib.degrees(-35)})});
+    await savePdf(doc,'watermarked-document.pdf');
+  }));
+  $('toolQuality')?.addEventListener('input',()=>{$('qualityValue').textContent=$('toolQuality').value+'%'});
+  $('toolCompress')?.addEventListener('click',()=>runTool('Rasterizing PDF pages',async()=>{
+    const file=pdfFiles[0];requireFiles();
+    const bytes=await file.arrayBuffer(),pdf=await pdfjsLib.getDocument({data:bytes}).promise;
+    const out=await PDFLib.PDFDocument.create(),quality=Number($('toolQuality').value)/100;
+    for(let i=1;i<=pdf.numPages;i++){
+      progress(5+85*(i/pdf.numPages));
+      const page=await pdf.getPage(i),viewport=page.getViewport({scale:1.5}),canvas=document.createElement('canvas');
+      canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+      await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
+      const jpg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
+      const image=await out.embedJpg(await jpg.arrayBuffer()),p=out.addPage([page.view[2]-page.view[0],page.view[3]-page.view[1]]);
+      p.drawImage(image,{x:0,y:0,width:p.getWidth(),height:p.getHeight()});
+      canvas.width=canvas.height=1;
+    }
+    await savePdf(out,'compressed-rasterized.pdf');
+  }));
+  $('toolImages')?.addEventListener('click',()=>runTool('Exporting page images',async()=>{
+    requireFiles();if(!window.JSZip)throw new Error('ZIP library unavailable. Reload while online and retry.');
+    const pdf=await pdfjsLib.getDocument({data:await pdfFiles[0].arrayBuffer()}).promise,zip=new JSZip();
+    for(let i=1;i<=pdf.numPages;i++){progress(5+85*(i/pdf.numPages));const page=await pdf.getPage(i),vp=page.getViewport({scale:1.5}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;const blob=await new Promise(r=>c.toBlob(r,'image/png'));zip.file(`page-${String(i).padStart(3,'0')}.png`,blob);c.width=c.height=1}
+    const blob=await zip.generateAsync({type:'blob'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pdf-pages-png.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);toolStatus('PNG pages exported to ZIP.','ok');
+  }));
+  $('toolOCR')?.addEventListener('click',()=>runTool('Running OCR',async()=>{
+    requireFiles();if(!window.Tesseract)throw new Error('OCR engine is unavailable. Connect to the internet and reload.');
+    const pdf=await pdfjsLib.getDocument({data:await pdfFiles[0].arrayBuffer()}).promise,lines=[];
+    const worker=await Tesseract.createWorker($('ocrLanguage').value);
+    for(let i=1;i<=pdf.numPages;i++){progress(5+85*(i/pdf.numPages));const page=await pdf.getPage(i),vp=page.getViewport({scale:1.5}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;const result=await worker.recognize(c);lines.push(`--- Page ${i} ---\\n${result.data.text}`);c.width=c.height=1}
+    await worker.terminate();const blob=new Blob([lines.join('\\n\\n')],{type:'text/plain'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ocr-extracted-text.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);toolStatus('OCR text exported.','ok');
+  }));
+
+
+  $('toolCalibration')?.addEventListener('click',()=>{
+    try{
+      const doc=PDFLib.PDFDocument.create();
+      doc.then(async d=>{
+        const page=d.addPage([595.28,841.89]),font=await d.embedFont(PDFLib.StandardFonts.Helvetica);
+        const black=PDFLib.rgb(.12,.16,.22),blue=PDFLib.rgb(.2,.35,.8);
+        page.drawText('MICRO MASTER AI · PRINTER CALIBRATION',{x:40,y:795,size:13,font,color:black});
+        page.drawText('Print this page at Actual Size / 100%. Disable Fit to page.',{x:40,y:775,size:9,font,color:black});
+        const x=40,y=710,scale=72/25.4;
+        page.drawLine({start:{x,y},end:{x:x+100*scale,y},thickness:1.2,color:blue});
+        for(let mm=0;mm<=100;mm+=5){const xx=x+mm*scale;page.drawLine({start:{x:xx,y:y-((mm%10===0)?9:5)},end:{x:xx,y:y+((mm%10===0)?9:5)},thickness:.8,color:blue});if(mm%10===0)page.drawText(String(mm),{x:xx-4,y:y-22,size:7,font,color:black})}
+        page.drawText('The line above must measure exactly 100 mm.',{x:40,y:675,size:9,font,color:black});
+        page.drawLine({start:{x:297.64,y:590},end:{x:297.64,y:250},thickness:.6,color:blue});
+        page.drawLine({start:{x:120,y:420},end:{x:475,y:420},thickness:.6,color:blue});
+        page.drawRectangle({x:40,y:40,width:515.28,height:761.89,borderColor:blue,borderWidth:.6});
+        page.drawText('10 mm margin guide',{x:45,y:55,size:7,font,color:black});
+        const bytes=await d.save(),blob=new Blob([bytes],{type:'application/pdf'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='printer-calibration-a4.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+        toolStatus('Calibration sheet created. Measure the printed 100 mm line with a ruler.','ok');
+      });
+    }catch(err){toolStatus(err.message||'Could not create calibration sheet.','error')}
+  });
+
+  // Recent project metadata display.
+  const recent=getProjects();
+  if(recent.length&&workspaceContent){
+    const box=document.createElement('div');box.className='card recent-projects';
+    box.innerHTML='<h3>Recent activity</h3>'+recent.slice(0,5).map(p=>`<p class="subtle">${new Date(p.updated).toLocaleString()} · ${String(p.label).replace(/[&<>"]/g,'')}</p>`).join('');
+    workspaceContent.append(box);
+  }
+  document.addEventListener('microMaster:projectSaved',e=>saveProjectRecord(e.detail?.label||'PDF project',e.detail?.details||'Local browser project'));
 })();
